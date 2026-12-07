@@ -61211,6 +61211,7 @@ public import StacksFrontier.RingTheory.ShiftIdealization.Basic
 public import StacksFrontier.RingTheory.SimpleModule.WedderburnArtinFinite
 public import StacksFrontier.RingTheory.SimpleRing.CentralizerCentral
 public import StacksFrontier.RingTheory.SimpleRing.MaximalSubfield
+public import StacksFrontier.RingTheory.SimpleRing.Rieffel
 public import StacksFrontier.RingTheory.SimpleRing.TensorProductSubBimodule
 public import StacksFrontier.RingTheory.Smooth.AdicStageSmoothLocus
 public import StacksFrontier.RingTheory.Smooth.AffineHypersurface
