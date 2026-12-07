@@ -1,5 +1,6 @@
 module
 
+public import Mathlib.Algebra.Exact.Basic
 public import Mathlib.RingTheory.Ideal.Colon
 public import Mathlib.RingTheory.Ideal.Oka
 public import Mathlib.RingTheory.Noetherian.OfPrime
@@ -26,6 +27,12 @@ generators `a₁, …, aₙ` of `(I : a)` and `a, b₁, …, bₘ` of `(I, a)` w
 records both parts together.
 
 Stacks 05KA: for a multiplicative subset `S` of `R`, the ideals meeting `S` form an Oka family.
+
+Stacks 0G1N: for an ideal `I` and `a ∈ A` there is a short exact sequence
+`0 → A/(I : a) → A/I → A/(I, a) → 0` whose first arrow is multiplication by `a`
+(`Ideal.mulColonQuot_shortExact`). Hence, for a property `P` of `A`-modules that holds for `0` and
+is stable under extensions, the ideals `I` with `P (A/I)` form an Oka family
+(`Ideal.isOka_quotient_of_extension_closed`).
 -/
 
 @[expose] public section
@@ -91,6 +98,87 @@ theorem Ideal.oka_generators_and_isOka_fg (R : Type*) [CommRing R] :
     _root_.Ideal.isOka_fg⟩
 
 end Stacks.Algebra.OkaFamily
+
+namespace Ideal
+
+universe u
+
+variable {A : Type u} [CommRing A]
+
+/-- Multiplication by `a`, as an `A`-linear map `A/(I : a) → A/I`. -/
+noncomputable def mulColonQuot (I : Ideal A) (a : A) :
+    (A ⧸ I.colon (span {a})) →ₗ[A] A ⧸ I :=
+  (I.colon (span {a})).liftQ (I.mkQ ∘ₗ LinearMap.mulLeft A a) fun x hx => by
+    rw [LinearMap.mem_ker, LinearMap.comp_apply, Submodule.mkQ_apply,
+      Submodule.Quotient.mk_eq_zero, LinearMap.mulLeft_apply, mul_comm]
+    exact mem_colon_span_singleton.1 hx
+
+lemma mulColonQuot_mk (I : Ideal A) (a x : A) :
+    I.mulColonQuot a (Submodule.Quotient.mk x) = Submodule.Quotient.mk (a * x) := rfl
+
+lemma mulColonQuot_injective (I : Ideal A) (a : A) :
+    Function.Injective (I.mulColonQuot a) := by
+  rw [← LinearMap.ker_eq_bot]
+  refine Submodule.ker_liftQ_eq_bot _ _ _ fun x hx => ?_
+  rw [LinearMap.mem_ker, LinearMap.comp_apply, Submodule.mkQ_apply,
+    Submodule.Quotient.mk_eq_zero, LinearMap.mulLeft_apply] at hx
+  exact mem_colon_span_singleton.2 (by rwa [mul_comm])
+
+lemma exact_mulColonQuot_factor (I : Ideal A) (a : A) :
+    Function.Exact (I.mulColonQuot a)
+      (Submodule.factor (le_sup_left : I ≤ I ⊔ span {a})) := by
+  intro y
+  obtain ⟨y, rfl⟩ := Submodule.mkQ_surjective _ y
+  rw [Submodule.factor_mk, Submodule.mkQ_apply, Submodule.Quotient.mk_eq_zero,
+    Submodule.mem_sup]
+  constructor
+  · rintro ⟨i, hi, z, hz, rfl⟩
+    obtain ⟨c, rfl⟩ := mem_span_singleton'.1 hz
+    refine ⟨Submodule.Quotient.mk c, ?_⟩
+    rw [mulColonQuot_mk, Submodule.mkQ_apply, Submodule.Quotient.eq]
+    simpa [mul_comm] using I.neg_mem hi
+  · rintro ⟨c, hc⟩
+    obtain ⟨c, rfl⟩ := Submodule.mkQ_surjective _ c
+    rw [Submodule.mkQ_apply, mulColonQuot_mk, Submodule.mkQ_apply, Submodule.Quotient.eq] at hc
+    exact ⟨y - a * c, by simpa using I.neg_mem hc, a * c,
+      mem_span_singleton'.2 ⟨c, mul_comm _ _⟩, by ring⟩
+
+/-- **Stacks Tag 0G1N** (the short exact sequence). For an ideal `I` of `A` and `a ∈ A`, the
+sequence `0 → A/(I : a) → A/I → A/(I, a) → 0`, whose first arrow is multiplication by `a` and
+whose second arrow is the quotient map, is exact. -/
+@[stacks 0G1N "the short exact sequence"]
+theorem mulColonQuot_shortExact (I : Ideal A) (a : A) :
+    Function.Injective (I.mulColonQuot a) ∧
+      Function.Exact (I.mulColonQuot a)
+        (Submodule.factor (le_sup_left : I ≤ I ⊔ span {a})) ∧
+      Function.Surjective (Submodule.factor (le_sup_left : I ≤ I ⊔ span {a})) :=
+  ⟨I.mulColonQuot_injective a, I.exact_mulColonQuot_factor a,
+    Submodule.factor_surjective le_sup_left⟩
+
+/-- **Stacks Tag 0G1N** (the Oka family). Let `P` be a property of `A`-modules which holds for
+the zero module and is stable under extensions: whenever `0 → M₁ → M₂ → M₃ → 0` is exact and
+`M₁`, `M₃` have `P`, so does `M₂`. Then the ideals `I` such that `A/I` has `P` form an Oka
+family. -/
+@[stacks 0G1N "the Oka family"]
+theorem isOka_quotient_of_extension_closed
+    (P : ∀ (M : Type u) [AddCommGroup M] [Module A M], Prop)
+    (h0 : P PUnit)
+    (hext : ∀ (M₁ M₂ M₃ : Type u) [AddCommGroup M₁] [Module A M₁] [AddCommGroup M₂]
+      [Module A M₂] [AddCommGroup M₃] [Module A M₃] (f : M₁ →ₗ[A] M₂) (g : M₂ →ₗ[A] M₃),
+      Function.Injective f → Function.Exact f g → Function.Surjective g →
+      P M₁ → P M₃ → P M₂) :
+    IsOka (fun I : Ideal A => P (A ⧸ I)) where
+  top := by
+    have : Subsingleton (A ⧸ (⊤ : Ideal A)) := Submodule.Quotient.subsingleton_iff.2 rfl
+    refine hext PUnit (A ⧸ (⊤ : Ideal A)) PUnit 0 0 (fun _ _ _ => Subsingleton.elim _ _)
+      (fun y => ?_) (fun _ => ⟨0, Subsingleton.elim _ _⟩) h0 h0
+    simp only [LinearMap.zero_apply, true_iff]
+    exact ⟨0, Subsingleton.elim _ _⟩
+  oka {I a} h₁ h₂ :=
+    have h := I.mulColonQuot_shortExact a
+    hext _ _ _ _ _ h.1 h.2.1 h.2.2 h₂ h₁
+
+end Ideal
 
 end
 
